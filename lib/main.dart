@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/sport_selection_screen.dart';
+import 'screens/tutorial_screen.dart';
 
 void main() {
   runApp(const ScoreApp());
@@ -64,7 +66,26 @@ class ScoreApp extends StatelessWidget {
           bodyLarge: TextStyle(fontSize: 16),
         ),
       ),
-      home: const SportSelectionScreen(),
+      home: const _StartGate(),
+    );
+  }
+}
+
+/// Entscheidet beim Start: Tutorial (falls nicht ausgeblendet) oder Sportauswahl.
+class _StartGate extends StatelessWidget {
+  const _StartGate();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: SharedPreferences.getInstance()
+          .then((p) => p.getBool(tutorialHiddenKey) ?? false),
+      builder: (context, snap) {
+        if (!snap.hasData) return const Scaffold();
+        return snap.data!
+            ? const SportSelectionScreen()
+            : const TutorialScreen(firstStart: true);
+      },
     );
   }
 }

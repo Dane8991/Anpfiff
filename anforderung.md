@@ -34,7 +34,8 @@ Sportfans, Trainer oder Betreuer, die während eines Spiels den Stand und wichti
 - Ein Burger-Menü (Drawer) ist über alle Hauptscreens erreichbar. **(implementiert, lauffähig)**
 - Menüeinträge: Sportübersicht, Kaderübersicht, Einstellungen, Spiel verlassen. **(implementiert, lauffähig)**
 - Der explizite Zurück-Button entfällt; Navigation erfolgt über das Menü bzw. systemweite Zurück-Geste. **(implementiert, lauffähig)**
-- Beim Verlassen eines laufenden Spiels erfolgt eine Warnung mit Bestätigungsabfrage. **(implementiert, lauffähig)** – via `PopScope`
+- Beim Verlassen eines laufenden Spiels erfolgt eine Warnung mit Bestätigungsabfrage (Zurück-Geste und Menüpunkt „Sportübersicht“). **(implementiert, lauffähig)** – via `PopScope` bzw. `AppDrawer.confirmLeave`
+- Kaderübersicht, Einstellungen und Anleitung öffnen sich über dem laufenden Spiel; die Spieluhr läuft im Hintergrund weiter, der Spielstand bleibt erhalten. **(implementiert, lauffähig)**
 
 ### 4.5 Spiel-Einrichtung (vor Spielstart)
 Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werden:
@@ -58,11 +59,11 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
   - Name des Spielers (optional; bekannter Name wird automatisch vorgeschlagen). **(implementiert, lauffähig)**
 - Schnellauswahl bisheriger Torschützen pro Team. **(implementiert, lauffähig)**
 - Automatisches Lernen des Kaders: bei jedem Ereignis wird Rückennummer mit Name gespeichert und für spätere Vorschläge wiederverwendet. **(implementiert, lauffähig)**
-- Bei Halbzeitende vibriert das Smartphone (falls in den Einstellungen aktiv), ähnlich einem Halbzeitpfiff. **(implementiert, ungetestet auf Gerät)** – via `HapticFeedback.vibrate()` (3 Impulse), kein Zusatzpaket nötig
+- Bei Halbzeitende vibriert das Smartphone (falls in den Einstellungen aktiv), ähnlich einem Halbzeitpfiff (sportartabhängig, siehe `lib/vibrate.dart`: Fußball Pause 2 Pfiffe / Schlusspfiff 3 Pfiffe; Basketball und Handball ein langes Signal wie ein Horn – Annahme, ungeprüft). **(implementiert, ungetestet auf Gerät)** – `vibration`-Paket (Android + iOS), Logik in `lib/vibrate.dart`; ohne Vibrationsmotor Fallback auf `HapticFeedback`
 
 ### 4.7 Einstellungen
 - Allgemeine Einstellungen sind über das Burger-Menü erreichbar. **(implementiert, lauffähig)**
-- Vibration bei Halbzeitende kann ein- und ausgeschaltet werden. **(implementiert, lauffähig)** – wirkt über `HapticFeedback`
+- Vibration bei Halbzeitende kann ein- und ausgeschaltet werden, mit Button „Vibration testen“. **(implementiert, lauffähig)**
 
 ### 4.8 Zwischenstände teilen
 - Aktuellen Spielstand als Text über den Android-Share-Mechanismus versenden (WhatsApp, Telegram, SMS, E-Mail etc.). **(implementiert, lauffähig)**
@@ -71,6 +72,13 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
 - Rückfrage vor dem Beenden, damit ein laufendes Spiel nicht versehentlich verloren geht. **(implementiert, lauffähig)**
 - Endstand und Spielprotokoll mit allen Ereignissen lokal speichern. **(implementiert, lauffähig)**
 - Gespeicherte Spiele sind einsehbar. **(implementiert, lauffähig)**
+
+### 4.10 Anleitung (Tutorial)
+- Beim Start zeigt die App eine Anleitung als Slides (Screenshot bzw. Icon, Überschrift und ein erklärender Satz; optionale Funktionen wie der Kader sind als „optional“ gekennzeichnet): Willkommen, Sportart wählen, Kader anlegen (optional), Spiel einrichten, Spiel live erfassen, Einstellungen und gespeicherte Spiele. **(implementiert, lauffähig)**
+- Screenshots liegen in `assets/tutorial/` (`01_sportauswahl.png` … `05_einstellungen.png`); fehlt eine Datei, wird das Icon gezeigt. **(Code fertig, Bilder noch zu liefern)**
+- Checkbox "Beim nächsten Start nicht mehr anzeigen" (vorausgewählt), gespeichert in `shared_preferences` (`tutorial_hidden`). **(implementiert, lauffähig)**
+- Über das Burger-Menü ("Anleitung") jederzeit erneut aufrufbar. **(implementiert, lauffähig)**
+- **Pflege:** Bei neuen oder geänderten Funktionen müssen die Slides in `lib/screens/tutorial_screen.dart` (`_slides`) geprüft und ggf. angepasst werden.
 
 ## 5. Nicht-funktionale Anforderungen
 - **Offline-fähig:** Alle Daten werden lokal auf dem Gerät gespeichert (keine zwingende Internetverbindung erforderlich). **(implementiert, lauffähig)**
@@ -96,7 +104,8 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
 - `lib/screens/saved_games_screen.dart` – Liste gespeicherter Spiele. **(implementiert, lauffähig)**
 - `lib/widgets/event_dialog.dart` – Dialog für Ereignis-Erfassung. **(implementiert, lauffähig)**
 - `lib/widgets/app_drawer.dart` – Wiederverwendbares Burger-Menü. **(implementiert, lauffähig)**
-- Abhängigkeiten: `shared_preferences`, `share_plus`. **(implementiert, lauffähig)**
+- `lib/screens/tutorial_screen.dart` – Anleitung als Slides mit "nicht mehr anzeigen"; Startlogik (`_StartGate`) in `lib/main.dart`. **(implementiert, lauffähig)**
+- Abhängigkeiten: `shared_preferences`, `share_plus`, `vibration`. **(implementiert, lauffähig)**
 - Android: `android.permission.VIBRATE` im `AndroidManifest.xml` (für spätere Vibration). **(implementiert, lauffähig)**
 - `android/app/build.gradle.kts`: `compileSdk = 36` (wegen `shared_preferences_android`). **(implementiert, lauffähig)**
 

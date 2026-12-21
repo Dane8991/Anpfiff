@@ -161,7 +161,8 @@ class GameState {
   VoidCallback? onTick;
 
   /// Wird aufgerufen, wenn ein Abschnitt endet (Halbzeit / Viertel vorbei).
-  VoidCallback? onHalfEnd;
+  /// isFinal: true beim Schlusspfiff (letzter Abschnitt), sonst Pause.
+  void Function(bool isFinal)? onHalfEnd;
 
   /// Automatisch gelernter Kader: Team -> Rückennummer -> Name.
   final Map<String, Map<int, String>> roster = {'A': {}, 'B': {}};
@@ -241,11 +242,12 @@ class GameState {
   void _nextHalf() {
     timer?.cancel();
     isRunning = false;
-    if (currentHalf < settings.halves) {
+    final isFinal = currentHalf >= settings.halves;
+    if (!isFinal) {
       currentHalf++;
       remainingSeconds = settings.halfDurationMinutes * 60;
     }
-    onHalfEnd?.call();
+    onHalfEnd?.call(isFinal);
   }
 
   void resetTimer() {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../vibrate.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -34,14 +35,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Einstellungen')),
-      body: ListTile(
-        leading: const Icon(Icons.vibration),
-        title: const Text('Vibration bei Halbzeitende'),
-        subtitle: const Text('Smartphone vibriert wie ein Halbzeitpfiff'),
-        trailing: Switch(
-          value: _vibration,
-          onChanged: _save,
-        ),
+      body: ListView(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.vibration),
+            title: const Text('Vibration bei Halbzeitende'),
+            subtitle: const Text('Smartphone vibriert wie ein Halbzeitpfiff'),
+            trailing: Switch(value: _vibration, onChanged: _save),
+          ),
+          ListTile(
+            leading: const Icon(Icons.play_arrow),
+            title: const Text('Vibration testen'),
+            onTap: playWhistleVibration,
+          ),
+        ],
       ),
     );
   }

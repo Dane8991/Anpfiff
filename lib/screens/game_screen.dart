@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import '../vibrate.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models.dart';
@@ -30,17 +30,10 @@ class _GameScreenState extends State<GameScreen> {
       ..onHalfEnd = _vibrateIfEnabled;
   }
 
-  // Eingebautes HapticFeedback statt Plugin (vibration-Paket scheiterte am compileSdk).
-  Future<void> _vibrateIfEnabled() async {
+  Future<void> _vibrateIfEnabled(bool isFinal) async {
     final prefs = await SharedPreferences.getInstance();
-    if (!(prefs.getBool('vibration_enabled') ?? false)) return;
-    for (var i = 0; i < 3; i++) {
-      await HapticFeedback.vibrate();
-      await Future.delayed(const Duration(milliseconds: 400));
-      if (!mounted) return;
-    }
+    if (prefs.getBool('vibration_enabled') ?? false) await playPeriodEndVibration(_state.sport, isFinal: isFinal);
   }
-
   @override
   void dispose() {
     _state.onTick = null;
@@ -102,11 +95,9 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   /// Rückfrage, damit ein laufendes Spiel nicht versehentlich verloren geht.
-  Future<void> _confirmLeave() async {
-    if (!_state.hasProgress) {
-      Navigator.of(context).pop();
-      return;
-    }
+  /// true = Spiel darf verworfen werden (auch ohne Fortschritt).
+  Future<bool> _confirmDiscard() async {
+    if (!_state.hasProgress) return true;
     final leave = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -122,7 +113,11 @@ class _GameScreenState extends State<GameScreen> {
         ],
       ),
     );
-    if (leave == true && mounted) Navigator.of(context).pop();
+    return leave == true;
+  }
+
+  Future<void> _confirmLeave() async {
+    if (await _confirmDiscard() && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _renameTeam(String team) async {
@@ -152,7 +147,7 @@ ${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Min
       child: DefaultTabController(
       length: 2,
       child: Scaffold(
-        drawer: const AppDrawer(),
+        drawer: AppDrawer(confirmLeave: _confirmDiscard),
         appBar: AppBar(
           title: Text('${_state.sport.label} – Live'),
           centerTitle: true,
