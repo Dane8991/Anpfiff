@@ -74,6 +74,7 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
   void initState() {
     super.initState();
     _loadSaved();
+    _loadTeams();
   }
 
   Future<void> _loadSaved() async {
@@ -97,14 +98,63 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
 
   final _nameA = TextEditingController(text: 'Team A');
   final _nameB = TextEditingController(text: 'Team B');
+  final _focusA = FocusNode();
+  final _focusB = FocusNode();
 
   static final _halvesOptions = List.generate(8, (i) => i + 1);
   static final _minuteOptions = List.generate(120, (i) => i + 1);
+
+  List<String> _teamNames = [];
+
+  Future<void> _loadTeams() async {
+    final teams = await TeamStore.loadAll();
+    if (!mounted) return;
+    setState(() {
+      _teamNames = [for (final t in teams) if (t.sport == widget.sport) t.name];
+    });
+  }
+
+  /// Textfeld mit Vorschlägen aus dem Kader (nur Teams dieser Sportart).
+  Widget _teamField(TextEditingController controller, FocusNode node, String label) {
+    return RawAutocomplete<String>(
+      textEditingController: controller,
+      focusNode: node,
+      optionsBuilder: (value) {
+        final q = value.text.trim().toLowerCase();
+        if (q.isEmpty) return const Iterable<String>.empty();
+        return _teamNames.where((n) => n.toLowerCase().contains(q));
+      },
+      fieldViewBuilder: (context, ctrl, focus, onSubmit) => TextField(
+        controller: ctrl,
+        focusNode: focus,
+        decoration: InputDecoration(labelText: label),
+      ),
+      optionsViewBuilder: (context, onSelected, options) => Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          elevation: 4,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 200, maxWidth: 220),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              children: [
+                for (final o in options)
+                  ListTile(title: Text(o), onTap: () => onSelected(o)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
     _nameA.dispose();
     _nameB.dispose();
+    _focusA.dispose();
+    _focusB.dispose();
     super.dispose();
   }
 
@@ -163,17 +213,11 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: _nameA,
-                  decoration: const InputDecoration(labelText: 'Team A'),
-                ),
+                child: _teamField(_nameA, _focusA, 'Team A'),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: TextField(
-                  controller: _nameB,
-                  decoration: const InputDecoration(labelText: 'Team B'),
-                ),
+                child: _teamField(_nameB, _focusB, 'Team B'),
               ),
             ],
           ),

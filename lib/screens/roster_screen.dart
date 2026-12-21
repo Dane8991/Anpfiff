@@ -124,7 +124,11 @@ class _RosterScreenState extends State<RosterScreen> {
                     padding: const EdgeInsets.only(right: 16),
                     child: const Icon(Icons.delete, color: Colors.white),
                   ),
-                  onDismissed: (_) => _deleteTeam(t),
+                  // Dialog entscheidet; Liste wird danach per _load() neu aufgebaut
+                  confirmDismiss: (_) async {
+                    await _deleteTeam(t);
+                    return false;
+                  },
                   child: ListTile(
                     leading: CircleAvatar(
                       backgroundColor: t.sport.color,
@@ -132,7 +136,17 @@ class _RosterScreenState extends State<RosterScreen> {
                     ),
                     title: Text(t.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                     subtitle: Text('${t.sport.label} · ${t.players.length} Spieler'),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline),
+                          tooltip: 'Team löschen',
+                          onPressed: () => _deleteTeam(t),
+                        ),
+                        const Icon(Icons.chevron_right),
+                      ],
+                    ),
                     onTap: () async {
                       await Navigator.push<bool>(
                         context,

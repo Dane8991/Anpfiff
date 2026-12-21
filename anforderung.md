@@ -26,7 +26,7 @@ Sportfans, Trainer oder Betreuer, die während eines Spiels den Stand und wichti
 - Teams können angelegt werden (Name, Sportart). **(implementiert, lauffähig)**
 - Pro Team können Spieler einzeln oder masseweise (Anzahl + Start-Rückennummer) angelegt werden. **(implementiert, lauffähig)**
 - Rückennummern werden inkrementell durchnummeriert. **(implementiert, lauffähig)**
-- Teams und Spieler können entfernt werden. **(implementiert, lauffähig)**
+- Teams und Spieler können entfernt werden (Papierkorb-Button oder Wischen, mit Rückfrage). **(implementiert, lauffähig)**
 - Rückennummer und Name jedes Spielers sind nachträglich anpassbar. **(implementiert, lauffähig)**
 - Alle Teams und Spieler werden lokal in `shared_preferences` gespeichert. **(implementiert, lauffähig)**
 
