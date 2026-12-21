@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models.dart';
 import 'game_setup_screen.dart';
+import 'saved_games_screen.dart';
 
 class SportSelectionScreen extends StatefulWidget {
   const SportSelectionScreen({super.key});
@@ -73,6 +74,16 @@ class _SportSelectionScreenState extends State<SportSelectionScreen> {
         title: const Text('Sportart auswählen'),
         elevation: 0,
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.history),
+            tooltip: 'Gespeicherte Spiele',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SavedGamesScreen()),
+            ),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(24),

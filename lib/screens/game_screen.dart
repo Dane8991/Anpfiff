@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models.dart';
+import '../saved_game.dart';
 import '../widgets/event_dialog.dart';
 
 const _yellow = Color(0xFFFFD600);
@@ -56,6 +57,32 @@ class _GameScreenState extends State<GameScreen> {
       suggestName: (j) => _state.roster[team]![j],
       onSaved: (j, n) => setState(() => _state.addEvent(type, team, j, n, points: points)),
     );
+  }
+
+  /// Spiel abschließen: Endstand und Protokoll lokal speichern.
+  Future<void> _finishGame() async {
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Spiel beenden?'),
+        content: Text('Endstand ${_state.nameA} ${_state.scoreA} : ${_state.scoreB} ${_state.nameB}\n'
+            'wird mit dem Protokoll gespeichert.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Abbrechen')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Speichern & beenden'),
+          ),
+        ],
+      ),
+    );
+    if (save != true) return;
+    _state.timer?.cancel();
+    await SavedGame.add(SavedGame.fromState(_state));
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    messenger.showSnackBar(const SnackBar(content: Text('Spiel gespeichert')));
   }
 
   /// Rückfrage, damit ein laufendes Spiel nicht versehentlich verloren geht.
@@ -114,7 +141,10 @@ ${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Min
           centerTitle: true,
           backgroundColor: sportColor,
           foregroundColor: Colors.white,
-          actions: [IconButton(icon: const Icon(Icons.share), onPressed: _share)],
+          actions: [
+            IconButton(icon: const Icon(Icons.share), tooltip: 'Teilen', onPressed: _share),
+            IconButton(icon: const Icon(Icons.flag), tooltip: 'Spiel beenden', onPressed: _finishGame),
+          ],
         ),
         body: Column(
           children: [

@@ -113,6 +113,33 @@ class GameEvent {
     required this.period,
     this.points = 1,
   });
+
+  Map<String, dynamic> toJson() => {
+        'type': type,
+        'team': team,
+        'jersey': jerseyNumber,
+        'name': playerName,
+        'minute': minute,
+        'period': period,
+        'points': points,
+      };
+
+  factory GameEvent.fromJson(Map<String, dynamic> j) => GameEvent(
+        type: j['type'] as String,
+        team: j['team'] as String,
+        jerseyNumber: j['jersey'] as int,
+        playerName: j['name'] as String?,
+        minute: j['minute'] as int,
+        period: j['period'] as int,
+        points: j['points'] as int? ?? 1,
+      );
+}
+
+/// Zeitangabe im Protokoll: Basketball "2. V 5'", sonst Spielminute "23'".
+String formatEventTime(Sport sport, int periodMinutes, GameEvent e) {
+  if (!sport.isBasketball) return "${e.minute}'";
+  final inPeriod = e.minute - (e.period - 1) * periodMinutes;
+  return "${e.period}. V $inPeriod'";
 }
 
 class GameState {
@@ -175,12 +202,7 @@ class GameState {
     if (e.type == 'tor') e.team == 'A' ? scoreA -= e.points : scoreB -= e.points;
   }
 
-  /// Zeitangabe im Protokoll: Basketball "2. V 5'", sonst Spielminute "23'".
-  String eventTime(GameEvent e) {
-    if (!sport.isBasketball) return "${e.minute}'";
-    final inPeriod = e.minute - (e.period - 1) * settings.halfDurationMinutes;
-    return "${e.period}. V $inPeriod'";
-  }
+  String eventTime(GameEvent e) => formatEventTime(sport, settings.halfDurationMinutes, e);
 
   /// Bisherige Torschützen eines Teams (Nummer -> erzielte Tore/Punkte),
   /// die meisten zuerst. Grundlage der Schnellauswahl.

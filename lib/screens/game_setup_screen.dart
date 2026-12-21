@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models.dart';
 import 'game_screen.dart';
 
@@ -63,9 +64,35 @@ class _NumberPickerDialogState extends State<_NumberPickerDialog> {
 }
 
 class _GameSetupScreenState extends State<GameSetupScreen> {
+  // Startwerte: zuletzt verwendet (pro Sportart gespeichert), sonst Sport-Standard
   late int _halves = widget.sport.defaultPeriods;
   late int _halfDuration = widget.sport.defaultMinutes;
   late int _breakDuration = widget.sport.defaultBreak;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSaved();
+  }
+
+  Future<void> _loadSaved() async {
+    final prefs = await SharedPreferences.getInstance();
+    final k = widget.sport.prefKey;
+    if (!mounted) return;
+    setState(() {
+      _halves = prefs.getInt('halves_$k') ?? _halves;
+      _halfDuration = prefs.getInt('half_minutes_$k') ?? _halfDuration;
+      _breakDuration = prefs.getInt('break_minutes_$k') ?? _breakDuration;
+    });
+  }
+
+  Future<void> _saveSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final k = widget.sport.prefKey;
+    await prefs.setInt('halves_$k', _halves);
+    await prefs.setInt('half_minutes_$k', _halfDuration);
+    await prefs.setInt('break_minutes_$k', _breakDuration);
+  }
 
   final _nameA = TextEditingController(text: 'Team A');
   final _nameB = TextEditingController(text: 'Team B');
@@ -95,7 +122,10 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
       title: Text(label),
       trailing: InkWell(
         borderRadius: BorderRadius.circular(10),
-        onTap: () => _pick(label, value, options, (v) => setState(() => onChanged(v))),
+        onTap: () => _pick(label, value, options, (v) {
+          setState(() => onChanged(v));
+          _saveSettings();
+        }),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
