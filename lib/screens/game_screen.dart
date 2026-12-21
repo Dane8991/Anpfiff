@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models.dart';
 import '../saved_game.dart';
 import '../widgets/event_dialog.dart';
+import '../widgets/app_drawer.dart';
 
 const _yellow = Color(0xFFFFD600);
 const _red = Color(0xFFD50000);
@@ -23,12 +26,25 @@ class _GameScreenState extends State<GameScreen> {
     _state = GameState(sport: widget.settings.sport, settings: widget.settings)
       ..onTick = () {
         if (mounted) setState(() {});
-      };
+      }
+      ..onHalfEnd = _vibrateIfEnabled;
+  }
+
+  // Eingebautes HapticFeedback statt Plugin (vibration-Paket scheiterte am compileSdk).
+  Future<void> _vibrateIfEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!(prefs.getBool('vibration_enabled') ?? false)) return;
+    for (var i = 0; i < 3; i++) {
+      await HapticFeedback.vibrate();
+      await Future.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+    }
   }
 
   @override
   void dispose() {
     _state.onTick = null;
+    _state.onHalfEnd = null;
     _state.timer?.cancel();
     super.dispose();
   }
@@ -136,11 +152,19 @@ ${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Min
       child: DefaultTabController(
       length: 2,
       child: Scaffold(
+        drawer: const AppDrawer(),
         appBar: AppBar(
           title: Text('${_state.sport.label} – Live'),
           centerTitle: true,
           backgroundColor: sportColor,
           foregroundColor: Colors.white,
+          leading: Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(Icons.menu),
+              tooltip: 'Menü',
+              onPressed: () => Scaffold.of(context).openDrawer(),
+            ),
+          ),
           actions: [
             IconButton(icon: const Icon(Icons.share), tooltip: 'Teilen', onPressed: _share),
             IconButton(icon: const Icon(Icons.flag), tooltip: 'Spiel beenden', onPressed: _finishGame),

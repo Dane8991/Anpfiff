@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models.dart';
 import 'game_setup_screen.dart';
 import 'saved_games_screen.dart';
+import '../widgets/app_drawer.dart';
 
 class SportSelectionScreen extends StatefulWidget {
   const SportSelectionScreen({super.key});
@@ -74,6 +75,13 @@ class _SportSelectionScreenState extends State<SportSelectionScreen> {
         title: const Text('Sportart auswählen'),
         elevation: 0,
         centerTitle: true,
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu),
+            tooltip: 'Menü',
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.history),
@@ -85,6 +93,7 @@ class _SportSelectionScreenState extends State<SportSelectionScreen> {
           ),
         ],
       ),
+      drawer: const AppDrawer(),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(

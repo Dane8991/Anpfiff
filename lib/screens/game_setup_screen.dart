@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models.dart';
 import 'game_screen.dart';
+import '../widgets/app_drawer.dart';
 
 class GameSetupScreen extends StatefulWidget {
   final Sport sport;
@@ -147,7 +148,15 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
       appBar: AppBar(
         title: Text('Spiel einrichten – ${widget.sport.label}'),
         centerTitle: true,
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu),
+            tooltip: 'Menü',
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
       ),
+      drawer: const AppDrawer(),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

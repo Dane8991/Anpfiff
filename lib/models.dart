@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 enum Sport { soccer, basketball, handball }
 
@@ -158,6 +160,9 @@ class GameState {
   /// Wird bei jedem Timer-Tick aufgerufen, damit der Screen neu zeichnet.
   VoidCallback? onTick;
 
+  /// Wird aufgerufen, wenn ein Abschnitt endet (Halbzeit / Viertel vorbei).
+  VoidCallback? onHalfEnd;
+
   /// Automatisch gelernter Kader: Team -> Rückennummer -> Name.
   final Map<String, Map<int, String>> roster = {'A': {}, 'B': {}};
 
@@ -240,6 +245,7 @@ class GameState {
       currentHalf++;
       remainingSeconds = settings.halfDurationMinutes * 60;
     }
+    onHalfEnd?.call();
   }
 
   void resetTimer() {
@@ -256,4 +262,86 @@ class GameState {
   }
 
   String get scoreText => '$scoreA : $scoreB';
+}
+
+/// Ein Spieler mit Rückennummer und Name.
+class Player {
+  int jerseyNumber;
+  String name;
+  Player({required this.jerseyNumber, required this.name});
+
+  Map<String, dynamic> toJson() => {'jersey': jerseyNumber, 'name': name};
+  factory Player.fromJson(Map<String, dynamic> j) => Player(
+        jerseyNumber: j['jersey'] as int,
+        name: j['name'] as String,
+      );
+}
+
+/// Ein Team mit Namen, Sportart und Spielern.
+class Team {
+  String id;
+  String name;
+  Sport sport;
+  List<Player> players;
+
+  Team({
+    required this.id,
+    required this.name,
+    required this.sport,
+    this.players = const [],
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'sport': sport.prefKey,
+        'players': players.map((p) => p.toJson()).toList(),
+      };
+
+  factory Team.fromJson(Map<String, dynamic> j) => Team(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        sport: SportExt.fromPrefKey(j['sport'] as String),
+        players: (j['players'] as List)
+            .map((e) => Player.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+/// Persistenter Speicher für Teams (JSON-Liste in SharedPreferences).
+class TeamStore {
+  static const _key = 'teams';
+
+  static Future<List<Team>> loadAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    final teams = <Team>[];
+    for (final raw in prefs.getStringList(_key) ?? const <String>[]) {
+      try {
+        teams.add(Team.fromJson(jsonDecode(raw) as Map<String, dynamic>));
+      } catch (_) {
+        // beschädigten Eintrag überspringen
+      }
+    }
+    return teams;
+  }
+
+  static Future<void> saveAll(List<Team> teams) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _key,
+      [for (final t in teams) jsonEncode(t.toJson())],
+    );
+  }
+
+  static Future<void> add(Team team) async {
+    final teams = await loadAll();
+    teams.add(team);
+    await saveAll(teams);
+  }
+
+  static Future<void> remove(String id) async {
+    final teams = await loadAll();
+    teams.removeWhere((t) => t.id == id);
+    await saveAll(teams);
+  }
 }
