@@ -24,21 +24,15 @@ class _SportSelectionScreenState extends State<SportSelectionScreen> {
   Future<void> _init() async {
     _prefs = await SharedPreferences.getInstance();
     final savedKey = _prefs.getString('last_sport');
-    if (savedKey != null && mounted) {
-      setState(() {
-        _savedSport = Sport.values.firstWhere((e) => e.prefKey == savedKey, orElse: () => Sport.soccer);
-        _loaded = true;
-      });
-      if (mounted) {
-        _goToSetup(_savedSport!);
-      }
-    } else if (mounted) {
-      setState(() => _loaded = true);
-    }
+    if (!mounted) return;
+    setState(() {
+      if (savedKey != null) _savedSport = SportExt.fromPrefKey(savedKey);
+      _loaded = true;
+    });
   }
 
   void _goToSetup(Sport sport) {
-    Navigator.pushReplacement(
+    Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => GameSetupScreen(sport: sport)),
     );
@@ -113,6 +107,7 @@ class _SportSelectionScreenState extends State<SportSelectionScreen> {
                   final s = Sport.values[i];
                   return _SportCard(
                     sport: s,
+                    selected: s == _savedSport,
                     onTap: () => _selectSport(s),
                   );
                 },
@@ -127,9 +122,10 @@ class _SportSelectionScreenState extends State<SportSelectionScreen> {
 
 class _SportCard extends StatelessWidget {
   final Sport sport;
+  final bool selected;
   final VoidCallback onTap;
 
-  const _SportCard({required this.sport, required this.onTap});
+  const _SportCard({required this.sport, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -142,6 +138,7 @@ class _SportCard extends StatelessWidget {
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
+            border: selected ? Border.all(color: sport.color, width: 3) : null,
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,

@@ -11,99 +11,102 @@ class GameSetupScreen extends StatefulWidget {
   State<GameSetupScreen> createState() => _GameSetupScreenState();
 }
 
-class _GameSetupScreenState extends State<GameSetupScreen> {
-  int _halves = 2;
-  int _halfDuration = 45;
-  int _breakDuration = 15;
+/// Scroll-Popup; besitzt seinen Controller selbst (Freigabe nach Animation).
+class _NumberPickerDialog extends StatefulWidget {
+  final String title;
+  final int value;
+  final List<int> options;
 
-  final List<int> _halvesOptions = [1, 2, 3, 4, 5, 6, 7, 8];
-  final List<int> _durationOptions = List.generate(120, (i) => i + 1);
+  const _NumberPickerDialog({required this.title, required this.value, required this.options});
 
-  Widget _buildScrollPicker(String label, int selectedValue, List<int> options, void Function(int) onChanged) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+  @override
+  State<_NumberPickerDialog> createState() => _NumberPickerDialogState();
+}
+
+class _NumberPickerDialogState extends State<_NumberPickerDialog> {
+  late final FixedExtentScrollController _controller =
+      FixedExtentScrollController(initialItem: widget.options.indexOf(widget.value));
+  late int _selected = widget.value;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        height: 180,
+        width: 120,
+        child: ListWheelScrollView(
+          controller: _controller,
+          itemExtent: 44,
+          physics: const FixedExtentScrollPhysics(),
+          useMagnifier: true,
+          magnification: 1.3,
+          onSelectedItemChanged: (i) => _selected = widget.options[i],
+          children: [
+            for (final o in widget.options)
+              Center(child: Text('$o', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
+          ],
+        ),
       ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: widget.sport.color.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(widget.sport.icon, color: widget.sport.color, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
+        ElevatedButton(onPressed: () => Navigator.pop(context, _selected), child: const Text('OK')),
+      ],
+    );
+  }
+}
+
+class _GameSetupScreenState extends State<GameSetupScreen> {
+  late int _halves = widget.sport.defaultPeriods;
+  late int _halfDuration = widget.sport.defaultMinutes;
+  late int _breakDuration = widget.sport.defaultBreak;
+
+  final _nameA = TextEditingController(text: 'Team A');
+  final _nameB = TextEditingController(text: 'Team B');
+
+  static final _halvesOptions = List.generate(8, (i) => i + 1);
+  static final _minuteOptions = List.generate(120, (i) => i + 1);
+
+  @override
+  void dispose() {
+    _nameA.dispose();
+    _nameB.dispose();
+    super.dispose();
+  }
+
+  /// Scroll-Popup (Wheel) zur Auswahl einer Zahl.
+  Future<void> _pick(String title, int value, List<int> options, ValueChanged<int> onChanged) async {
+    final result = await showDialog<int>(
+      context: context,
+      builder: (_) => _NumberPickerDialog(title: title, value: value, options: options),
+    );
+    if (result != null) onChanged(result);
+  }
+
+  Widget _valueRow(String label, int value, String unit, List<int> options, ValueChanged<int> onChanged) {
+    final color = widget.sport.color;
+    return ListTile(
+      title: Text(label),
+      trailing: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _pick(label, value, options, (v) => setState(() => onChanged(v))),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            border: Border.all(color: color, width: 1.5),
+            borderRadius: BorderRadius.circular(10),
           ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 140,
-            child: ListWheelScrollView.useDelegate(
-              itemExtent: 46,
-              physics: const FixedExtentScrollPhysics(),
-              onSelectedItemChanged: (index) => onChanged(options[index]),
-              childDelegate: ListWheelChildBuilderDelegate(
-                builder: (context, index) {
-                  final isSelected = options[index] == selectedValue;
-                  return Center(
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      transform: Matrix4.diagonal3Values(
-                        isSelected ? 1.2 : 1.0,
-                        isSelected ? 1.2 : 1.0,
-                        1.0,
-                      ),
-                      child: Text(
-                        '${options[index]}',
-                        style: TextStyle(
-                          fontSize: isSelected ? 34 : 24,
-                          fontWeight: FontWeight.bold,
-                          color: isSelected ? widget.sport.color : Colors.grey.shade400,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                childCount: options.length,
-              ),
-            ),
+          child: Text(
+            unit.isEmpty ? '$value' : '$value $unit',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color),
           ),
-          if (label.contains('Halbzeit'))
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                '${options.firstWhere((o) => o == selectedValue)} Halbzeit${selectedValue > 1 ? 'en' : ''}',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -111,52 +114,63 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
       appBar: AppBar(
         title: Text('Spiel einrichten – ${widget.sport.label}'),
-        elevation: 0,
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: SingleChildScrollView(
-          child: Column(
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
             children: [
-              const SizedBox(height: 16),
-              _buildScrollPicker('Anzahl Halbzeiten', _halves, _halvesOptions, (v) => setState(() => _halves = v)),
-              const SizedBox(height: 20),
-              _buildScrollPicker('Dauer pro Halbzeit (Minuten)', _halfDuration, _durationOptions, (v) => setState(() => _halfDuration = v)),
-              const SizedBox(height: 20),
-              _buildScrollPicker('Pausendauer (Minuten)', _breakDuration, _durationOptions, (v) => setState(() => _breakDuration = v)),
-              const SizedBox(height: 40),
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.play_circle, size: 28),
-                  label: const Text('Spiel starten', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                  onPressed: () {
-                    final settings = GameSettings(
-                      sport: widget.sport,
-                      halves: _halves,
-                      halfDurationMinutes: _halfDuration,
-                      breakMinutes: _breakDuration,
-                    );
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (_) => GameScreen(settings: settings)),
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: widget.sport.color,
-                    foregroundColor: Colors.white,
-                  ),
+              Expanded(
+                child: TextField(
+                  controller: _nameA,
+                  decoration: const InputDecoration(labelText: 'Team A'),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _nameB,
+                  decoration: const InputDecoration(labelText: 'Team B'),
+                ),
+              ),
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+          _valueRow(widget.sport.periodsLabel == 'Viertel' ? 'Anzahl Viertel' : 'Halbzeiten', _halves, '', _halvesOptions, (v) => _halves = v),
+          _valueRow('Dauer pro ${widget.sport.periodLabel}', _halfDuration, 'min', _minuteOptions, (v) => _halfDuration = v),
+          _valueRow('Pause', _breakDuration, 'min', _minuteOptions, (v) => _breakDuration = v),
+          const SizedBox(height: 32),
+          SizedBox(
+            height: 56,
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.play_circle, size: 28),
+              label: const Text('Spiel starten', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: widget.sport.color,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                final nameA = _nameA.text.trim();
+                final nameB = _nameB.text.trim();
+                final settings = GameSettings(
+                  sport: widget.sport,
+                  halves: _halves,
+                  halfDurationMinutes: _halfDuration,
+                  breakMinutes: _breakDuration,
+                  teamAName: nameA.isEmpty ? 'Team A' : nameA,
+                  teamBName: nameB.isEmpty ? 'Team B' : nameB,
+                );
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => GameScreen(settings: settings)),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

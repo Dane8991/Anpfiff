@@ -37,6 +37,35 @@ extension SportExt on Sport {
     }
   }
 
+  bool get isBasketball => this == Sport.basketball;
+
+  /// Basketball zählt Punkte, die anderen Sportarten Tore.
+  String get scoreLabel => isBasketball ? 'Punkte' : 'Tor';
+
+  // Spielabschnitte: Basketball hat Viertel, Fußball/Handball Halbzeiten
+  String get periodLabel => isBasketball ? 'Viertel' : 'Halbzeit';
+  String get periodsLabel => isBasketball ? 'Viertel' : 'Halbzeiten';
+
+  // Standardwerte pro Sportart
+  int get defaultPeriods => isBasketball ? 4 : 2;
+  int get defaultMinutes => switch (this) {
+        Sport.soccer => 45,
+        Sport.handball => 30,
+        Sport.basketball => 10,
+      };
+  int get defaultBreak => switch (this) {
+        Sport.soccer => 15,
+        Sport.handball => 10,
+        Sport.basketball => 2,
+      };
+
+  /// Ereignisse neben dem Torerfolg, die es in der Sportart gibt.
+  List<String> get penaltyTypes => switch (this) {
+        Sport.soccer => ['gelb', 'rot'],
+        Sport.handball => ['gelb', 'zeitstrafe', 'rot'],
+        Sport.basketball => ['foul'],
+      };
+
   String get prefKey => toString().split('.').last;
 
   static Sport fromPrefKey(String key) {
@@ -53,12 +82,16 @@ class GameSettings {
   final int halves;
   final int halfDurationMinutes;
   final int breakMinutes;
+  final String teamAName;
+  final String teamBName;
 
   GameSettings({
     required this.sport,
     this.halves = 2,
     this.halfDurationMinutes = 45,
     this.breakMinutes = 15,
+    this.teamAName = 'Team A',
+    this.teamBName = 'Team B',
   });
 }
 
@@ -67,20 +100,26 @@ class GameEvent {
   final String team; // 'A' oder 'B'
   final int jerseyNumber;
   final String? playerName;
-  final DateTime time;
+  final int minute; // Spielminute, abschnittsübergreifend (z. B. 2. HZ ab 46')
+  final int period; // Halbzeit bzw. Viertel
+  final int points; // bei 'tor': 1 (Basketball: 1, 2 oder 3)
 
   GameEvent({
     required this.type,
     required this.team,
     required this.jerseyNumber,
     this.playerName,
-    required this.time,
+    required this.minute,
+    required this.period,
+    this.points = 1,
   });
 }
 
 class GameState {
   final Sport sport;
   final GameSettings settings;
+  String nameA;
+  String nameB;
   int scoreA = 0;
   int scoreB = 0;
   int currentHalf = 1;
@@ -89,11 +128,72 @@ class GameState {
   Timer? timer;
   List<GameEvent> events = [];
 
+  /// Wird bei jedem Timer-Tick aufgerufen, damit der Screen neu zeichnet.
+  VoidCallback? onTick;
+
+  /// Automatisch gelernter Kader: Team -> Rückennummer -> Name.
+  final Map<String, Map<int, String>> roster = {'A': {}, 'B': {}};
+
   GameState({
     required this.sport,
     required this.settings,
     int? remainingSeconds,
-  }) : remainingSeconds = remainingSeconds ?? settings.halfDurationMinutes * 60;
+  })  : nameA = settings.teamAName,
+        nameB = settings.teamBName,
+        remainingSeconds = remainingSeconds ?? settings.halfDurationMinutes * 60;
+
+  String teamName(String team) => team == 'A' ? nameA : nameB;
+
+  /// Aktuelle Spielminute über alle Halbzeiten (1-basiert).
+  int get currentMinute {
+    final elapsed = settings.halfDurationMinutes * 60 - remainingSeconds;
+    return (currentHalf - 1) * settings.halfDurationMinutes + elapsed ~/ 60 + 1;
+  }
+
+  /// Noch nichts passiert? Dann braucht das Verlassen keine Rückfrage.
+  bool get hasProgress =>
+      events.isNotEmpty ||
+      currentHalf > 1 ||
+      remainingSeconds != settings.halfDurationMinutes * 60;
+
+  void addEvent(String type, String team, int jersey, String? name, {int points = 1}) {
+    events.add(GameEvent(
+      type: type,
+      team: team,
+      jerseyNumber: jersey,
+      playerName: name,
+      minute: currentMinute,
+      period: currentHalf,
+      points: points,
+    ));
+    if (type == 'tor') team == 'A' ? scoreA += points : scoreB += points;
+    if (name != null) roster[team]![jersey] = name;
+  }
+
+  void removeEvent(GameEvent e) {
+    events.remove(e);
+    if (e.type == 'tor') e.team == 'A' ? scoreA -= e.points : scoreB -= e.points;
+  }
+
+  /// Zeitangabe im Protokoll: Basketball "2. V 5'", sonst Spielminute "23'".
+  String eventTime(GameEvent e) {
+    if (!sport.isBasketball) return "${e.minute}'";
+    final inPeriod = e.minute - (e.period - 1) * settings.halfDurationMinutes;
+    return "${e.period}. V $inPeriod'";
+  }
+
+  /// Bisherige Torschützen eines Teams (Nummer -> erzielte Tore/Punkte),
+  /// die meisten zuerst. Grundlage der Schnellauswahl.
+  List<MapEntry<int, int>> scorers(String team) {
+    final totals = <int, int>{};
+    for (final e in events) {
+      if (e.team == team && e.type == 'tor') {
+        totals[e.jerseyNumber] = (totals[e.jerseyNumber] ?? 0) + (sport.isBasketball ? e.points : 1);
+      }
+    }
+    return totals.entries.toList()
+      ..sort((a, b) => b.value != a.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key));
+  }
 
   void toggleTimer() {
     isRunning = !isRunning;
@@ -104,6 +204,7 @@ class GameState {
         } else {
           _nextHalf();
         }
+        onTick?.call();
       });
     } else {
       timer?.cancel();
