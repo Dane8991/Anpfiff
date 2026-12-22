@@ -28,6 +28,7 @@ class _GameScreenState extends State<GameScreen> {
         if (mounted) setState(() {});
       }
       ..onHalfEnd = _vibrateIfEnabled;
+    SharedPreferences.getInstance().then((p) => _state.countStoppage = p.getBool('stoppage_enabled') ?? false);
   }
 
   Future<void> _vibrateIfEnabled(bool isFinal) async {
@@ -132,7 +133,7 @@ class _GameScreenState extends State<GameScreen> {
   void _share() => Share.share('''
 ${_state.sport.label}
 ${_state.nameA} ${_state.scoreA} : ${_state.scoreB} ${_state.nameB}
-${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Minute
+${_state.periodTitle}, ${_state.currentMinute}. Minute
 ''');
 
   @override
@@ -196,11 +197,11 @@ ${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Min
               Expanded(child: _ScoreColumn(name: _state.nameA, score: _state.scoreA, color: sportColor, onRename: () => _renameTeam('A'))),
               Column(
                 children: [
-                  Text('${_state.currentHalf}. ${_state.sport.periodLabel}',
+                  Text(_state.periodTitle,
                       style: TextStyle(fontWeight: FontWeight.w700, color: sportColor)),
                   Text(
                     _state.timerText,
-                    style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold, fontFamily: 'monospace'),
+                    style: TextStyle(color: _state.inStoppage ? _red : null, fontSize: 40, fontWeight: FontWeight.bold, fontFamily: 'monospace'),
                   ),
                 ],
               ),
@@ -219,7 +220,7 @@ ${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Min
                   foregroundColor: Colors.white,
                   minimumSize: const Size(130, 44),
                 ),
-                onPressed: _toggleTimer,
+                onPressed: _state.finished ? null : _toggleTimer,
               ),
               const SizedBox(width: 12),
               OutlinedButton.icon(
@@ -230,6 +231,29 @@ ${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Min
               ),
             ],
           ),
+          if (_state.inStoppage || (_state.countStoppage && _state.isRunning && _state.remainingSeconds == 0))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: FilledButton.icon(
+                icon: const Icon(Icons.sports),
+                label: Text('${_state.sport.periodLabel} beenden'),
+                onPressed: _state.inStoppage ? () => setState(_state.endPeriod) : null,
+              ),
+            ),
+          if (_state.finished)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                children: [
+                  Text('Spielende', style: TextStyle(fontWeight: FontWeight.w700, color: sportColor)),
+                  TextButton.icon(
+                    icon: const Icon(Icons.add_alarm),
+                    label: Text('Verlängerung (${_state.sport.overtimePeriods} × ${_state.sport.overtimeMinutes} min)'),
+                    onPressed: () => setState(_state.startOvertime),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -322,6 +346,18 @@ ${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Min
     );
   }
 
+  /// Ereignis löschen; per Snackbar rückgängig zu machen.
+  void _removeEvent(GameEvent e) {
+    late final int index;
+    setState(() => index = _state.removeEvent(e));
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(SnackBar(
+      content: Text('${eventLabel(_state.sport, e.type, points: e.points)} #${e.jerseyNumber} gelöscht'),
+      action: SnackBarAction(label: 'Rückgängig', onPressed: () => setState(() => _state.restoreEvent(index, e))),
+    ));
+  }
+
   Widget _eventTile(GameEvent e) {
     final cardColor = switch (e.type) {
       'gelb' => _yellow,
@@ -349,7 +385,7 @@ ${_state.currentHalf}. ${_state.sport.periodLabel}, ${_state.currentMinute}. Min
       trailing: IconButton(
         icon: const Icon(Icons.close, size: 20),
         tooltip: 'Löschen',
-        onPressed: () => setState(() => _state.removeEvent(e)),
+        onPressed: () => _removeEvent(e),
       ),
     );
   }

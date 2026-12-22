@@ -61,6 +61,14 @@ extension SportExt on Sport {
         Sport.basketball => 2,
       };
 
+  /// Verlängerung: Länge und Anzahl der Abschnitte.
+  int get overtimeMinutes => switch (this) {
+        Sport.soccer => 15,
+        Sport.handball => 5,
+        Sport.basketball => 5,
+      };
+  int get overtimePeriods => isBasketball ? 1 : 2;
+
   /// Ereignisse neben dem Torerfolg, die es in der Sportart gibt.
   List<String> get penaltyTypes => switch (this) {
         Sport.soccer => ['gelb', 'rot'],
@@ -105,6 +113,8 @@ class GameEvent {
   final int minute; // Spielminute, abschnittsübergreifend (z. B. 2. HZ ab 46')
   final int period; // Halbzeit bzw. Viertel
   final int points; // bei 'tor': 1 (Basketball: 1, 2 oder 3)
+  final int extra; // Nachspielzeit-Minute (0 = reguläre Spielzeit)
+  final int? periodMinute; // Minute innerhalb des Abschnitts (1-basiert)
 
   GameEvent({
     required this.type,
@@ -114,6 +124,8 @@ class GameEvent {
     required this.minute,
     required this.period,
     this.points = 1,
+    this.extra = 0,
+    this.periodMinute,
   });
 
   Map<String, dynamic> toJson() => {
@@ -124,6 +136,8 @@ class GameEvent {
         'minute': minute,
         'period': period,
         'points': points,
+        'extra': extra,
+        'pm': periodMinute,
       };
 
   factory GameEvent.fromJson(Map<String, dynamic> j) => GameEvent(
@@ -134,14 +148,20 @@ class GameEvent {
         minute: j['minute'] as int,
         period: j['period'] as int,
         points: j['points'] as int? ?? 1,
+        extra: j['extra'] as int? ?? 0,
+        periodMinute: j['pm'] as int?,
       );
 }
 
-/// Zeitangabe im Protokoll: Basketball "2. V 5'", sonst Spielminute "23'".
-String formatEventTime(Sport sport, int periodMinutes, GameEvent e) {
-  if (!sport.isBasketball) return "${e.minute}'";
-  final inPeriod = e.minute - (e.period - 1) * periodMinutes;
-  return "${e.period}. V $inPeriod'";
+/// Zeitangabe im Protokoll: Basketball "2. V 5'", sonst Spielminute "23'"
+/// bzw. in der Nachspielzeit "45+2'". Abschnitte nach [regularPeriods] sind Verlängerung.
+String formatEventTime(Sport sport, int periodMinutes, GameEvent e, {int? regularPeriods}) {
+  final plus = e.extra > 0 ? '+${e.extra}' : '';
+  if (!sport.isBasketball) return "${e.minute}$plus'";
+  final inPeriod = e.periodMinute ?? e.minute - (e.period - 1) * periodMinutes;
+  final ot = regularPeriods != null && e.period > regularPeriods;
+  final label = ot ? (e.period - regularPeriods > 1 ? 'VL${e.period - regularPeriods}' : 'VL') : '${e.period}. V';
+  return "$label $inPeriod$plus'";
 }
 
 class GameState {
@@ -156,6 +176,18 @@ class GameState {
   bool isRunning = false;
   Timer? timer;
   List<GameEvent> events = [];
+
+  /// Länge jedes Abschnitts in Minuten (wächst bei Verlängerung).
+  late final List<int> _lengths =
+      List.filled(settings.halves, settings.halfDurationMinutes, growable: true);
+
+  /// Nachspielzeit mitzählen: nach Ablauf läuft die Uhr hoch, bis der Abschnitt beendet wird.
+  bool countStoppage = false;
+  bool inStoppage = false;
+  int stoppageSeconds = 0;
+
+  /// Letzter Abschnitt ist zu Ende (Schlusspfiff), ggf. Verlängerung möglich.
+  bool finished = false;
 
   /// Wird bei jedem Timer-Tick aufgerufen, damit der Screen neu zeichnet.
   VoidCallback? onTick;
@@ -177,17 +209,38 @@ class GameState {
 
   String teamName(String team) => team == 'A' ? nameA : nameB;
 
-  /// Aktuelle Spielminute über alle Halbzeiten (1-basiert).
+  int get currentLength => _lengths[currentHalf - 1];
+  bool get isOvertime => currentHalf > settings.halves;
+
+  /// z. B. "1. Halbzeit" oder "Verlängerung 2".
+  String get periodTitle {
+    if (!isOvertime) return '$currentHalf. ${sport.periodLabel}';
+    final n = currentHalf - settings.halves;
+    return sport.overtimePeriods == 1 && n == 1 ? 'Verlängerung' : 'Verlängerung $n';
+  }
+
+  /// Minute innerhalb des aktuellen Abschnitts (1-basiert, höchstens die Abschnittslänge).
+  int get _periodMinute {
+    final elapsed = currentLength * 60 - remainingSeconds;
+    return (elapsed ~/ 60 + 1).clamp(1, currentLength);
+  }
+
+  /// Aktuelle Spielminute über alle Abschnitte (1-basiert).
   int get currentMinute {
-    final elapsed = settings.halfDurationMinutes * 60 - remainingSeconds;
-    return (currentHalf - 1) * settings.halfDurationMinutes + elapsed ~/ 60 + 1;
+    var before = 0;
+    for (var i = 0; i < currentHalf - 1; i++) {
+      before += _lengths[i];
+    }
+    return before + _periodMinute;
   }
 
   /// Noch nichts passiert? Dann braucht das Verlassen keine Rückfrage.
   bool get hasProgress =>
       events.isNotEmpty ||
       currentHalf > 1 ||
-      remainingSeconds != settings.halfDurationMinutes * 60;
+      inStoppage ||
+      finished ||
+      remainingSeconds != currentLength * 60;
 
   void addEvent(String type, String team, int jersey, String? name, {int points = 1}) {
     events.add(GameEvent(
@@ -198,17 +251,29 @@ class GameState {
       minute: currentMinute,
       period: currentHalf,
       points: points,
+      extra: inStoppage ? stoppageSeconds ~/ 60 + 1 : 0,
+      periodMinute: _periodMinute,
     ));
     if (type == 'tor') team == 'A' ? scoreA += points : scoreB += points;
     if (name != null) roster[team]![jersey] = name;
   }
 
-  void removeEvent(GameEvent e) {
+  /// Entfernt ein Ereignis und gibt seine Position für [restoreEvent] zurück.
+  int removeEvent(GameEvent e) {
+    final index = events.indexOf(e);
     events.remove(e);
     if (e.type == 'tor') e.team == 'A' ? scoreA -= e.points : scoreB -= e.points;
+    return index;
   }
 
-  String eventTime(GameEvent e) => formatEventTime(sport, settings.halfDurationMinutes, e);
+  /// Macht [removeEvent] rückgängig.
+  void restoreEvent(int index, GameEvent e) {
+    events.insert(index.clamp(0, events.length), e);
+    if (e.type == 'tor') e.team == 'A' ? scoreA += e.points : scoreB += e.points;
+  }
+
+  String eventTime(GameEvent e) =>
+      formatEventTime(sport, settings.halfDurationMinutes, e, regularPeriods: settings.halves);
 
   /// Bisherige Torschützen eines Teams (Nummer -> erzielte Tore/Punkte),
   /// die meisten zuerst. Grundlage der Schnellauswahl.
@@ -224,13 +289,19 @@ class GameState {
   }
 
   void toggleTimer() {
+    if (finished) return;
     isRunning = !isRunning;
     if (isRunning) {
       timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (remainingSeconds > 0) {
+        if (inStoppage) {
+          stoppageSeconds++;
+        } else if (remainingSeconds > 0) {
           remainingSeconds--;
+        } else if (countStoppage) {
+          inStoppage = true;
+          stoppageSeconds = 0;
         } else {
-          _nextHalf();
+          endPeriod();
         }
         onTick?.call();
       });
@@ -239,25 +310,49 @@ class GameState {
     }
   }
 
-  void _nextHalf() {
+  /// Beendet den aktuellen Abschnitt (auch während der Nachspielzeit).
+  void endPeriod() {
     timer?.cancel();
     isRunning = false;
-    final isFinal = currentHalf >= settings.halves;
-    if (!isFinal) {
+    inStoppage = false;
+    stoppageSeconds = 0;
+    final isFinal = currentHalf >= _lengths.length;
+    if (isFinal) {
+      finished = true;
+      remainingSeconds = 0;
+    } else {
       currentHalf++;
-      remainingSeconds = settings.halfDurationMinutes * 60;
+      remainingSeconds = currentLength * 60;
     }
     onHalfEnd?.call(isFinal);
+  }
+
+  /// Hängt die Verlängerung an und startet ihren ersten Abschnitt (ungestartet).
+  void startOvertime() {
+    if (!finished) return;
+    for (var i = 0; i < sport.overtimePeriods; i++) {
+      _lengths.add(sport.overtimeMinutes);
+    }
+    finished = false;
+    currentHalf++;
+    remainingSeconds = currentLength * 60;
   }
 
   void resetTimer() {
     timer?.cancel();
     isRunning = false;
+    inStoppage = false;
+    stoppageSeconds = 0;
+    finished = false;
+    _lengths.length = settings.halves;
     currentHalf = 1;
-    remainingSeconds = settings.halfDurationMinutes * 60;
+    remainingSeconds = currentLength * 60;
   }
 
   String get timerText {
+    if (inStoppage) {
+      return '+${(stoppageSeconds ~/ 60).toString().padLeft(2, '0')}:${(stoppageSeconds % 60).toString().padLeft(2, '0')}';
+    }
     final m = (remainingSeconds / 60).floor();
     final s = remainingSeconds % 60;
     return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';

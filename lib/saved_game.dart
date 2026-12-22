@@ -68,6 +68,32 @@ class SavedGame {
 
   String teamName(String team) => team == 'A' ? nameA : nameB;
 
+  /// Spielbericht als Text, z. B. zum Teilen per Messenger.
+  String toShareText() {
+    final d = savedAt;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final b = StringBuffer()
+      ..writeln(sport.label)
+      ..writeln('${two(d.day)}.${two(d.month)}.${d.year}')
+      ..writeln('$nameA $scoreA : $scoreB $nameB');
+    if (events.isNotEmpty) b.writeln();
+    for (final e in events) {
+      final time = formatEventTime(sport, periodMinutes, e, regularPeriods: periods);
+      final who = e.playerName != null ? '#${e.jerseyNumber} ${e.playerName}' : '#${e.jerseyNumber}';
+      b.writeln('$time ${_label(e)} $who (${teamName(e.team)})');
+    }
+    return b.toString().trimRight();
+  }
+
+  String _label(GameEvent e) => switch (e.type) {
+        'tor' => sport.isBasketball ? '+${e.points}' : 'Tor',
+        'gelb' => 'Gelbe Karte',
+        'rot' => 'Rote Karte',
+        'zeitstrafe' => 'Zeitstrafe',
+        'foul' => 'Foul',
+        _ => 'Ereignis',
+      };
+
   /// Alle gespeicherten Spiele, neueste zuerst.
   static Future<List<SavedGame>> loadAll() async {
     final prefs = await SharedPreferences.getInstance();

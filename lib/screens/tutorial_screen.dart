@@ -22,7 +22,7 @@ const _slides = <_Slide>[
   _Slide(
     Icons.people,
     'Kader anlegen (optional)',
-    'Lege Teams und Spieler mit Rückennummern an, dann schlägt dir die App Teamnamen beim Einrichten vor – ohne Kader geht es genauso.',
+    'Lege Teams und Spieler mit Rückennummern an, dann schlägt dir die App Teamnamen beim Einrichten vor. Per CSV kannst du den Kader sichern und wieder einspielen – ohne Kader geht es genauso.',
     image: 'assets/tutorial/02_kader.png',
   ),
   _Slide(
@@ -34,13 +34,13 @@ const _slides = <_Slide>[
   _Slide(
     Icons.timer,
     'Spiel live erfassen',
-    'Starte die Uhr, erfasse Tore, Karten, Strafen oder Fouls mit Rückennummer, teile den Zwischenstand und beende das Spiel zum Speichern.',
+    'Starte die Uhr, erfasse Tore, Karten, Strafen oder Fouls mit Rückennummer (mit „Rückgängig“ bei Fehlern), teile den Zwischenstand, starte bei Bedarf die Verlängerung und beende das Spiel zum Speichern.',
     image: 'assets/tutorial/04_live.png',
   ),
   _Slide(
     Icons.settings,
     'Einstellungen und gespeicherte Spiele',
-    'Schalte optional die Vibration zum Halbzeitende ein und sieh dir beendete Spiele samt Protokoll jederzeit wieder an.',
+    'Schalte optional Vibration und Nachspielzeit ein. Beendete Spiele samt Protokoll kannst du jederzeit ansehen, teilen oder löschen (nach links wischen).',
     image: 'assets/tutorial/05_einstellungen.png',
   ),
 ];

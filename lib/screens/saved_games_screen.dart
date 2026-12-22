@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models.dart';
 import '../saved_game.dart';
 import '../widgets/event_dialog.dart';
@@ -18,9 +19,31 @@ class SavedGamesScreen extends StatefulWidget {
 class _SavedGamesScreenState extends State<SavedGamesScreen> {
   late Future<List<SavedGame>> _games = SavedGame.loadAll();
 
+  void _reload() => setState(() => _games = SavedGame.loadAll());
+
+  Future<bool> _confirmDelete(SavedGame g) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Spiel löschen?'),
+        content: Text('${g.nameA} ${g.scoreA} : ${g.scoreB} ${g.nameB} wird endgültig entfernt.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Abbrechen')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Löschen')),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _delete(SavedGame g) async {
+    await SavedGame.remove(g);
+    _reload();
+  }
+
   Future<void> _open(SavedGame game) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => SavedGameDetailScreen(game: game)));
-    if (mounted) setState(() => _games = SavedGame.loadAll()); // evtl. gelöscht
+    if (mounted) _reload(); // evtl. gelöscht
   }
 
   @override
@@ -40,13 +63,29 @@ class _SavedGamesScreenState extends State<SavedGamesScreen> {
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (_, i) {
               final g = games[i];
-              return ListTile(
-                leading: Icon(g.sport.icon, color: g.sport.color, size: 32),
-                title: Text('${g.nameA}  ${g.scoreA} : ${g.scoreB}  ${g.nameB}',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: Text('${g.sport.label} · ${_date(g.savedAt)}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _open(g),
+              return Dismissible(
+                key: ValueKey(g.savedAt.toIso8601String()),
+                direction: DismissDirection.endToStart,
+                background: Container(
+                  color: Colors.red,
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 20),
+                  child: const Icon(Icons.delete, color: Colors.white),
+                ),
+                confirmDismiss: (_) => _confirmDelete(g),
+                onDismissed: (_) => _delete(g),
+                child: ListTile(
+                  leading: Icon(g.sport.icon, color: g.sport.color, size: 32),
+                  title: Text('${g.nameA}  ${g.scoreA} : ${g.scoreB}  ${g.nameB}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${g.sport.label} · ${_date(g.savedAt)}'),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.share),
+                    tooltip: 'Teilen',
+                    onPressed: () => Share.share(g.toShareText()),
+                  ),
+                  onTap: () => _open(g),
+                ),
               );
             },
           );
@@ -88,6 +127,7 @@ class SavedGameDetailScreen extends StatelessWidget {
         backgroundColor: color,
         foregroundColor: Colors.white,
         actions: [
+          IconButton(icon: const Icon(Icons.share), tooltip: 'Teilen', onPressed: () => Share.share(game.toShareText())),
           IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Löschen', onPressed: () => _delete(context)),
         ],
       ),
@@ -136,7 +176,7 @@ class SavedGameDetailScreen extends StatelessWidget {
         width: 88,
         child: Row(
           children: [
-            Text(formatEventTime(game.sport, game.periodMinutes, e),
+            Text(formatEventTime(game.sport, game.periodMinutes, e, regularPeriods: game.periods),
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             const SizedBox(width: 8),
             if (cardColor != null)

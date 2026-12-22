@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../screens/sport_selection_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/roster_screen.dart';
@@ -73,6 +74,18 @@ class AppDrawer extends StatelessWidget {
             title: const Text('Spiel verlassen'),
             onTap: () {
               Navigator.pop(context);
+            },
+          ),
+          const Divider(),
+          FutureBuilder<PackageInfo>(
+            future: PackageInfo.fromPlatform(),
+            builder: (context, snapshot) {
+              final info = snapshot.data;
+              return ListTile(
+                dense: true,
+                leading: const Icon(Icons.info_outline),
+                title: Text(info == null ? 'Version …' : 'Version ${info.version} (${info.buildNumber})'),
+              );
             },
           ),
         ],
