@@ -33,7 +33,8 @@ Sportfans, Trainer oder Betreuer, die während eines Spiels den Stand und wichti
 
 ### 4.4 Navigation (Burger-Menü)
 - Ein Burger-Menü (Drawer) ist über alle Hauptscreens erreichbar. **(implementiert, lauffähig)**
-- Menüeinträge: Sportübersicht, Kaderübersicht, Einstellungen, Spiel verlassen. **(implementiert, lauffähig)**
+- Menüeinträge: Sportübersicht, Kaderübersicht, Einstellungen, Anleitung, Spiel verlassen. **(implementiert, lauffähig)**
+- Am Ende des Menüs steht die App-Version („Version 1.1.0 (2)“, aus `pubspec.yaml` via `package_info_plus`), damit erkennbar ist, welcher Stand installiert ist. Die Version wird bei jedem neuen Stand erhöht. **(implementiert, lauffähig)**
 - Der explizite Zurück-Button entfällt; Navigation erfolgt über das Menü bzw. systemweite Zurück-Geste. **(implementiert, lauffähig)**
 - Beim Verlassen eines laufenden Spiels erfolgt eine Warnung mit Bestätigungsabfrage (Zurück-Geste und Menüpunkt „Sportübersicht“). **(implementiert, lauffähig)** – via `PopScope` bzw. `AppDrawer.confirmLeave`
 - Kaderübersicht, Einstellungen und Anleitung öffnen sich über dem laufenden Spiel; die Spieluhr läuft im Hintergrund weiter, der Spielstand bleibt erhalten. **(implementiert, lauffähig)**
@@ -82,6 +83,7 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
 - App-Icon: Pfeife vor gelber und roter Karte auf Spielfeld-Grün, als adaptives Android-Icon (`assets/icon/`, erzeugt mit `flutter_launcher_icons`; Original mit Schriftzug: `icon_original.webp`). **(implementiert, lauffähig)**
 - App-Name „Anpfiff“. **(implementiert, lauffähig)**
 - Release-Signatur über `android/key.properties` (nicht im Git); ohne diese Datei Debug-Key. Anleitung in `RELEASE.md`. Der Release-Build (`flutter build apk --release`) läuft durch. **(vorbereitet; Keystore noch vom Entwickler zu erzeugen)**
+- APK zum direkten Installieren: `flutter build apk --release`; Installation per `adb install -r` (aktualisiert die App und behält die Daten, solange derselbe Signatur-Key genutzt wird). **(implementiert, lauffähig)**
 - Offen: Application-ID ist noch `com.example.score_app`; Änderung nur vor dem ersten Store-Release sinnvoll (neue ID = separate App, Daten gehen nicht mit).
 
 ### 4.10 Anleitung (Tutorial)
@@ -122,8 +124,13 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
 - Android: `android.permission.VIBRATE` im `AndroidManifest.xml` (für die Halbzeit-Vibration). **(implementiert, lauffähig)**
 - `android/app/build.gradle.kts`: `compileSdk = 36` (wegen `shared_preferences_android`). **(implementiert, lauffähig)**
 
-## 8. Bekannte Kompilierfehler
+## 8. Teststand und bekannte Punkte
+- Auf dem Gerät (Pixel 10a) getestet: Vibration. Noch **nicht auf dem Gerät getestet** (Stand 1.1.0): Nachspielzeit, Verlängerung, Ereignis-„Rückgängig“, Wischen/Teilen bei gespeicherten Spielen, Kader-Export/-Import (inkl. Dateiauswahl), Versionsanzeige, adaptives Icon (Kanten des freigestellten Motivs prüfen).
+- `file_picker` ist auf Version 10.x festgelegt: Version 11 ließ sich in diesem Projekt nicht kompilieren (`FilePickerPlugin` nicht gefunden).
+- Kein Datei-Export für Spiele (nur Text über Share); kein Backup der gespeicherten Spiele als Datei.
+
+## 9. Bekannte Kompilierfehler
 Keine. `flutter analyze` ohne Fehler, Tests grün (`test/game_state_test.dart` prüft Ereignis-Korrektur, Nachspielzeit und Verlängerung).
 
 ---
-*Status: Umgesetzt (erste Version), kompiliert.*
+*Status: Version 1.1.0 – alle Anforderungen umgesetzt, kompiliert; Gerätetest der neuen Funktionen läuft.*
