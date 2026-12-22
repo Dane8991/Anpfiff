@@ -59,7 +59,7 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
   - Name des Spielers (optional; bekannter Name wird automatisch vorgeschlagen). **(implementiert, lauffähig)**
 - Schnellauswahl bisheriger Torschützen pro Team. **(implementiert, lauffähig)**
 - Automatisches Lernen des Kaders: bei jedem Ereignis wird Rückennummer mit Name gespeichert und für spätere Vorschläge wiederverwendet. **(implementiert, lauffähig)**
-- Bei Halbzeitende vibriert das Smartphone (falls in den Einstellungen aktiv), ähnlich einem Halbzeitpfiff (sportartabhängig, siehe `lib/vibrate.dart`: Fußball Pause 2 Pfiffe / Schlusspfiff 3 Pfiffe; Basketball und Handball ein langes Signal wie ein Horn – Annahme, ungeprüft). **(implementiert, ungetestet auf Gerät)** – `vibration`-Paket (Android + iOS), Logik in `lib/vibrate.dart`; ohne Vibrationsmotor Fallback auf `HapticFeedback`
+- Bei Halbzeitende vibriert das Smartphone (falls in den Einstellungen aktiv), ähnlich einem Halbzeitpfiff (sportartabhängig, siehe `lib/vibrate.dart`: Fußball Pause 2 Pfiffe / Schlusspfiff 3 Pfiffe; Basketball und Handball ein langes Signal wie ein Horn – auf dem Gerät getestet und für passend befunden). **(implementiert, lauffähig, auf Gerät getestet)** – `vibration`-Paket (Android + iOS), Logik in `lib/vibrate.dart`; ohne Vibrationsmotor Fallback auf `HapticFeedback`
 
 ### 4.7 Einstellungen
 - Allgemeine Einstellungen sind über das Burger-Menü erreichbar. **(implementiert, lauffähig)**
@@ -75,7 +75,7 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
 
 ### 4.10 Anleitung (Tutorial)
 - Beim Start zeigt die App eine Anleitung als Slides (Screenshot bzw. Icon, Überschrift und ein erklärender Satz; optionale Funktionen wie der Kader sind als „optional“ gekennzeichnet): Willkommen, Sportart wählen, Kader anlegen (optional), Spiel einrichten, Spiel live erfassen, Einstellungen und gespeicherte Spiele. **(implementiert, lauffähig)**
-- Screenshots liegen in `assets/tutorial/` (`01_sportauswahl.png` … `05_einstellungen.png`); fehlt eine Datei, wird das Icon gezeigt. **(Code fertig, Bilder noch zu liefern)**
+- Screenshots liegen in `assets/tutorial/` (`01_sportauswahl.png` … `05_einstellungen.png`); fehlt eine Datei, wird das Icon gezeigt. Screenshots sind bewusst nicht vorgesehen, es werden die Icons verwendet. **(implementiert, lauffähig)**
 - Checkbox "Beim nächsten Start nicht mehr anzeigen" (vorausgewählt), gespeichert in `shared_preferences` (`tutorial_hidden`). **(implementiert, lauffähig)**
 - Über das Burger-Menü ("Anleitung") jederzeit erneut aufrufbar. **(implementiert, lauffähig)**
 - **Pflege:** Bei neuen oder geänderten Funktionen müssen die Slides in `lib/screens/tutorial_screen.dart` (`_slides`) geprüft und ggf. angepasst werden.
@@ -98,7 +98,7 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
 - `lib/screens/sport_selection_screen.dart` – Sportart-Auswahl mit gespeicherter letzter Auswahl + Burger-Menü. **(implementiert, lauffähig)**
 - `lib/screens/game_setup_screen.dart` – Spiel-Einrichtung (Abschnitte, Dauer, Pause, Teamnamen) + Burger-Menü. **(implementiert, lauffähig)**
 - `lib/screens/game_screen.dart` – Live-Score, Uhr, Ereigniserfassung, Teilen, Beenden, Protokoll, PopScope-Schutz, Burger-Menü. **(implementiert, lauffähig)**
-- `lib/screens/settings_screen.dart` – Allgemeine Einstellungen (Vibration ein/aus, aktuell ohne Paket). **(implementiert, lauffähig)**
+- `lib/screens/settings_screen.dart` – Allgemeine Einstellungen (Vibration ein/aus mit Test-Button). **(implementiert, lauffähig)**
 - `lib/screens/roster_screen.dart` – Team-Verwaltung (anlegen, löschen, öffnen). **(implementiert, lauffähig)**
 - `lib/screens/team_players_screen.dart` – Spieler pro Team verwalten (einzeln/masseweise hinzufügen, bearbeiten, löschen, Nummer inkrementell). **(implementiert, lauffähig)**
 - `lib/screens/saved_games_screen.dart` – Liste gespeicherter Spiele. **(implementiert, lauffähig)**
@@ -106,7 +106,7 @@ Folgende Daten müssen vor Spielbeginn erfasst und pro Sportart gespeichert werd
 - `lib/widgets/app_drawer.dart` – Wiederverwendbares Burger-Menü. **(implementiert, lauffähig)**
 - `lib/screens/tutorial_screen.dart` – Anleitung als Slides mit "nicht mehr anzeigen"; Startlogik (`_StartGate`) in `lib/main.dart`. **(implementiert, lauffähig)**
 - Abhängigkeiten: `shared_preferences`, `share_plus`, `vibration`. **(implementiert, lauffähig)**
-- Android: `android.permission.VIBRATE` im `AndroidManifest.xml` (für spätere Vibration). **(implementiert, lauffähig)**
+- Android: `android.permission.VIBRATE` im `AndroidManifest.xml` (für die Halbzeit-Vibration). **(implementiert, lauffähig)**
 - `android/app/build.gradle.kts`: `compileSdk = 36` (wegen `shared_preferences_android`). **(implementiert, lauffähig)**
 
 ## 8. Bekannte Kompilierfehler
